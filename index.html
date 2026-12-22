@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Football Career 2026</title>
+<style>
+body{margin:0;background:#101820;color:white;text-align:center;font-family:Arial;touch-action:none}
+h1{color:#00e676}
+button{padding:13px;border:0;border-radius:12px;background:#00c853;color:white;font-weight:bold;margin:5px}
+canvas{width:100%;height:auto;display:block}
+#game{display:none}
+#controls{display:flex;justify-content:space-around;align-items:center}
+.pad button{width:48px;height:48px}
+#shoot{background:#ff5722;border-radius:50%;width:75px;height:75px}
+#pass{background:#2196f3}
+</style>
+</head>
+<body>
+
+<div id="menu">
+<h1>⚽ FOOTBALL CAREER 2026</h1>
+<h3>PLAYER CAREER</h3>
+<p>Club: Yangon United</p>
+<p>Rating: <span id="rating">60</span></p>
+<p>Level: <span id="level">1</span></p>
+<p>XP: <span id="xp">0</span></p>
+<button onclick="start()">START CAREER</button>
+</div>
+
+<div id="game">
+<h3 id="score">0 - 0</h3>
+<canvas id="field" width="900" height="500"></canvas>
+
+<div id="controls">
+<div class="pad">
+<button data-k="up">⬆️</button><br>
+<button data-k="left">⬅️</button>
+<button data-k="down">⬇️</button>
+<button data-k="right">➡️</button>
+</div>
+<div>
+<button id="pass">PASS</button>
+<button id="shoot">SHOOT ⚽</button>
+</div>
+</div>
+</div>
+
+<script>
+const c=document.getElementById("field");
+const ctx=c.getContext("2d");
+
+let xp=Number(localStorage.xp||0);
+let level=Math.floor(xp/500)+1;
+let player,enemy,ball,keys={};
+let score=0,rival=0,time=90,running=false,last=0;
+
+function menuUpdate(){
+level=Math.floor(xp/500)+1;
+document.getElementById("xp").textContent=xp;
+document.getElementById("level").textContent=level;
+document.getElementById("rating").textContent=Math.min(99,60+Math.floor(xp/200));
+}
+menuUpdate();
+
+function reset(){
+player={x:220,y:250};
+enemy={x:680,y:250};
+ball={x:250,y:250,vx:0,vy:0};
+}
+
+function start(){
+score=0;rival=0;time=90;
+reset();
+running=true;
+document.getElementById("menu").style.display="none";
+document.getElementById("game").style.display="block";
+last=performance.now();
+requestAnimationFrame(loop);
+}
+
+function draw(){
+ctx.fillStyle="#168b43";
+ctx.fillRect(0,0,900,500);
+
+for(let i=0;i<9;i++){
+ctx.fillStyle=i%2?"#168b43":"#198f49";
+ctx.fillRect(i*100,0,100,500);
+}
+
+ctx.strokeStyle="white";
+ctx.lineWidth=4;
+ctx.strokeRect(10,10,880,480);
+ctx.beginPath();
+ctx.moveTo(450,10);ctx.lineTo(450,490);
+ctx.stroke();
+ctx.beginPath();
+ctx.arc(450,250,65,0,Math.PI*2);
+ctx.stroke();
+ctx.strokeRect(10,160,100,180);
+ctx.strokeRect(790,160,100,180);
+
+function person(p,color){
+ctx.fillStyle=color;
+ctx.beginPath();
+ctx.arc(p.x,p.y,19,0,Math.PI*2);
+ctx.fill();
+ctx.fillStyle="white";
+ctx.beginPath();
+ctx.arc(p.x,p.y-24,8,0,Math.PI*2);
+ctx.fill();
+}
+person(player,"#087bff");
+person(enemy,"#ff3333");
+
+ctx.fillStyle="white";
+ctx.beginPath();
+ctx.arc(ball.x,ball.y,10,0,Math.PI*2);
+ctx.fill();
+ctx.strokeStyle="black";
+ctx.stroke();
+}
+
+function kick(power){
+if(Math.hypot(ball.x-player.x,ball.y-player.y)<65){
+ball.vx=power;
+ball.vy=(ball.y-250)*0.025;
+}
+}
+
+document.getElementById("shoot").onpointerdown=()=>kick(14);
+document.getElementById("pass").onpointerdown=()=>kick(7);
+
+document.querySelectorAll("[data-k]").forEach(b=>{
+let k=b.dataset.k;
+b.onpointerdown=e=>{e.preventDefault();keys[k]=true};
+["pointerup","pointercancel","pointerleave"].forEach(ev=>{
+b.addEventListener(ev,()=>keys[k]=false);
+});
+});
+
+function update(dt){
+if(keys.up)player.y-=210*dt;
+if(keys.down)player.y+=210*dt;
+if(keys.left)player.x-=210*dt;
+if(keys.right)player.x+=210*dt;
+
+player.x=Math.max(25,Math.min(875,player.x));
+player.y=Math.max(25,Math.min(475,player.y));
+
+let distance=Math.hypot(ball.x-player.x,ball.y-player.y);
+
+if(distance<35&&Math.hypot(ball.vx,ball.vy)<2){
+ball.x=player.x+25;
+ball.y=player.y;
+}
+
+let dx=ball.x-enemy.x;
+let dy=ball.y-enemy.y;
+let d=Math.hypot(dx,dy)||1;
+
+enemy.x+=dx/d*100*dt;
+enemy.y+=dy/d*100*dt;
+
+if(Math.hypot(ball.x-enemy.x,ball.y-enemy.y)<28){
+ball.vx=-7;
+ball.vy=(250-ball.y)*0.02;
+}
+
+ball.x+=ball.vx*dt;
+ball.y+=ball.vy*dt;
+
+ball.vx*=Math.pow(.985,dt*60);
+ball.vy*=Math.pow(.985,dt*60);
+
+if(ball.y<15||ball.y>485)ball.vy*=-.8;
+
+if(ball.x>890){
+if(ball.y>160&&ball.y<340)score++;
+reset();
+}
+if(ball.x<10){
+if(ball.y>160&&ball.y<340)rival++;
+reset();
+}
+
+time-=dt;
+
+document.getElementById("score").textContent=
+score+" - "+rival+" | "+Math.ceil(time)+"s";
+
+draw();
+
+if(time<=0)finish();
+}
+
+function finish(){
+running=false;
+xp+=100+score*100;
+localStorage.xp=xp;
+menuUpdate();
+
+document.getElementById("game").style.display="none";
+document.getElementById("menu").style.display="block";
+
+alert("MATCH FINISHED! "+score+" - "+rival);
+}
+
+function loop(now){
+if(!running)return;
+let dt=Math.min((now-last)/1000,.04);
+last=now;
+update(dt);
+if(running)requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
